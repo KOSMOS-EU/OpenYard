@@ -29,3 +29,6 @@ info.md
 Thumbs.db
 __pycache__/
 *.pyc
+
+# TODOs liegen in BRIEFINGS/todos, nicht im Repo
+TODO_*.md
