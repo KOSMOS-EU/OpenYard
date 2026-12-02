@@ -131,6 +131,12 @@ namespaces:
     # Space, in den die Pfadvorlagen ablegen (Name des Project-Space). Ohne Angabe: persoenlicher,
     # sonst der erste sichtbare Project-Space (bei mehreren Mitgliedschaften keine feste Reihenfolge).
     folder_space: Saskia
+    # Einzeilige Adressfelder ("Name; Strasse Nr; [Ortsteil;] PLZ Ort[; Land]") zusaetzlich zerlegt speichern:
+    # DEBITOR -> recipient.name, recipient.name_addition, recipient.street, recipient.sub_locality,
+    # recipient.postal_code, recipient.city, recipient.country. Das Originalfeld bleibt erhalten.
+    # Anker ist der Teil "PLZ Ort"; Strasse ist der letzte Teil davor, der eine Ziffer enthaelt.
+    address_fields:
+      DEBITOR: recipient
     # Eindeutigkeitsschluessel je Dokumenttyp: derselbe Beleg noch einmal (Nachdruck)
     # ersetzt den Inhalt des vorhandenen Dokuments im Zielordner (neue Version),
     # statt eine zweite Datei anzulegen. Gilt fuer ImportDocumentDynamic und SetDocument.

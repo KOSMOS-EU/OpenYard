@@ -39,6 +39,7 @@ func (h *Handlers) ruleFolderID(ctx context.Context, login, docType, spaceID str
 		return ""
 	}
 	log.Debug().Str("docType", docType).Str("folder", folderPath).Msg("folder rule applied")
+	h.applyFolderType(ctx, login, docType, index, now, folderID, folderPath)
 	return folderID
 }
 
@@ -145,4 +146,34 @@ func (h *Handlers) spaceIDByName(ctx context.Context, spaceName string) (string,
 	default:
 		return "", fmt.Errorf("space name %q is not unique (%d spaces)", spaceName, len(matches))
 	}
+}
+
+// folderTypeKey is the folder metadata the web UI reads the folder type from.
+const folderTypeKey = "oy.ftype"
+
+// applyFolderType sets the configured folder type (metadata config
+// "folder_types") on the folder a path template filed into, unless the
+// folder already carries a type. Only when the document type's own template
+// produced folderPath (not folder_default). Failures are logged, the import
+// goes on.
+func (h *Handlers) applyFolderType(ctx context.Context, login, docType string, index map[string]string, now time.Time, folderID, folderPath string) {
+	folderType := h.metaConfig().FolderType(login, docType)
+	if folderType == "" {
+		return
+	}
+	if ownPath, err := h.metaConfig().ExpandTemplate(login, h.metaConfig().NamespaceForUser(login).Folders[docType], docType, index, nil, now); err != nil || ownPath != folderPath {
+		return
+	}
+	folder, err := decodeObjectID(folderID)
+	if err != nil {
+		return
+	}
+	if h.folderValue(ctx, folder, folderTypeKey) != "" {
+		return
+	}
+	if err := h.setFolderMetadata(ctx, folder, map[string]string{folderTypeKey: folderType}); err != nil {
+		log.Warn().Err(err).Str("folder", folderPath).Str("type", folderType).Msg("folder rule: cannot set folder type")
+		return
+	}
+	log.Info().Str("folder", folderPath).Str("type", folderType).Msg("folder rule: folder type set")
 }

@@ -251,6 +251,17 @@ func (h *Handlers) ImportDocumentDynamic(w http.ResponseWriter, r *http.Request)
 			storageKey := mapMetaKeyForUser(h.metaCfg, login, e.Key)
 			md[storageKey] = h.metaConfig().ToStorageValue(login, storageKey, e.Value)
 		}
+		// Parts of one-line address fields (metadata config "address_fields");
+		// a key the client sent itself wins
+		clientIndex := make(map[string]string, len(importData.DocIndex.Entries))
+		for _, e := range importData.DocIndex.Entries {
+			clientIndex[e.Key] = e.Value
+		}
+		for storageKey, value := range h.metaConfig().AddressMetadata(login, clientIndex) {
+			if md[storageKey] == "" {
+				md[storageKey] = value
+			}
+		}
 		if len(md) > 0 {
 			if ref, err := refFromObjectID(newID); err == nil {
 				h.gw.Gateway.SetArbitraryMetadata(r.Context(), &provider.SetArbitraryMetadataRequest{

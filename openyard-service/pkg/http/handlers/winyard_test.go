@@ -726,7 +726,7 @@ func TestWinyardGetFolder(t *testing.T) {
 func TestWinyardImportFolderSpace(t *testing.T) {
 	env := newWinyardEnv(t)
 	configPath := filepath.Join(t.TempDir(), "mapping.yaml")
-	mappingYAML := strings.Replace(saskiaMappingYAML, "    prefix: ctrl\n", "    prefix: ctrl\n    folder_space: Finanzen\n", 1)
+	mappingYAML := strings.Replace(saskiaMappingYAML, "    prefix: ctrl\n", "    prefix: ctrl\n    folder_space: Finanzen\n    folder_types:\n      IfrAnordnung: anordnung\n", 1)
 	if mappingYAML == saskiaMappingYAML {
 		t.Fatal("test mapping: prefix line not found")
 	}
@@ -747,6 +747,14 @@ func TestWinyardImportFolderSpace(t *testing.T) {
 	wantPath := "/Finanzen/Anordnungen/2026/D/7001-8000/AO7151_space.pdf"
 	if got := env.storage.nodePath(node); got != wantPath {
 		t.Errorf("imported to %q, want %q", got, wantPath)
+	}
+	// folder_types: the last level of the rule folder carries the folder type, the levels above do not
+	blockFolder := env.storage.nodes[node.parentID]
+	if blockFolder == nil || blockFolder.metadata["oy.ftype"] != "anordnung" {
+		t.Errorf("folder type of the rule folder = %v, want anordnung", blockFolder)
+	}
+	if kindFolder := env.storage.nodes[blockFolder.parentID]; kindFolder == nil || kindFolder.metadata["oy.ftype"] != "" {
+		t.Errorf("folder above the rule folder carries a type: %v", kindFolder)
 	}
 
 	// unknown space name: warning, import still succeeds in the default space

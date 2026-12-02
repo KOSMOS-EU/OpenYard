@@ -80,6 +80,21 @@ type NamespaceConfig struct {
 	// fixed order once the user is member of several spaces).
 	FolderSpace string `yaml:"folder_space"`
 
+	// AddressFields names client metadata keys that carry a one-line address
+	// ("Name; street; [district;] PLZ city[; country]") and the storage prefix
+	// its parts are stored under in addition (see SplitAddress), e.g. Saskia
+	// DEBITOR: recipient → recipient.name, recipient.street,
+	// recipient.sub_locality, recipient.postal_code, recipient.city,
+	// recipient.country. The original key is stored unchanged.
+	AddressFields map[string]string `yaml:"address_fields"`
+
+	// FolderTypes names, per document type, the folder type (oy.ftype) set on
+	// the folder a path template (Folders) files into, i.e. its last level,
+	// e.g. IfrVeran: veranlagung. The web UI reads the type and shows what
+	// `.views/<type>.viewtype` in the space configures for it (e.g. metadata
+	// columns). Not applied to file plan lookups and to FolderDefault.
+	FolderTypes map[string]string `yaml:"folder_types"`
+
 	// UniqueKeys names, per document type, the client metadata keys that
 	// identify a document, e.g. IfrAnordnung: [Mand, HH_JAHR, AO_NR]. An import
 	// whose values match an existing document of that type in the target

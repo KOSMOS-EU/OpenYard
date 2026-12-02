@@ -358,6 +358,13 @@ func (h *Handlers) storeDocIndex(r *http.Request, login string, resourceID *prov
 		storageKey := mapMetaKeyForUser(h.metaCfg, login, topic)
 		storageMeta[storageKey] = h.metaConfig().ToStorageValue(login, storageKey, value)
 	}
+	// Parts of one-line address fields (metadata config "address_fields");
+	// a key the client sent itself wins
+	for storageKey, value := range h.metaConfig().AddressMetadata(login, docIndex) {
+		if storageMeta[storageKey] == "" {
+			storageMeta[storageKey] = value
+		}
+	}
 	if len(storageMeta) == 0 {
 		return nil
 	}

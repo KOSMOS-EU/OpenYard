@@ -55,6 +55,17 @@ func (c *Config) FolderSpace(login string) string {
 	return c.NamespaceForUser(login).FolderSpace
 }
 
+// FolderType returns the folder type (oy.ftype) for the folder a path
+// template of docType files into (NamespaceConfig.FolderTypes), "" if none
+// is configured or docType has no template of its own.
+func (c *Config) FolderType(login, docType string) string {
+	ns := c.NamespaceForUser(login)
+	if template, ok := ns.Folders[docType]; !ok || template == "" {
+		return ""
+	}
+	return ns.FolderTypes[docType]
+}
+
 // ExpandTemplate renders a folder or name template for the user's namespace
 // with the DocIndex values plus extra placeholders (e.g. lookup.code,
 // lookup.name); same syntax and rules as FolderPath.
