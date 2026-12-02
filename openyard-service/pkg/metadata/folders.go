@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // FolderPath builds the storage folder for an imported document from the
@@ -25,6 +26,9 @@ import (
 //	upper, lower
 //	date:LAYOUT re-format a date (client format of the namespace, ISO, or now) with a Go layout
 //	default:X   value if the placeholder is empty so far
+//	before:SEP  part before the first SEP: "Name; Strasse; Ort" with before:; → Name
+//	clean       folder-safe name: "&" and "+" become "und", everything but letters,
+//	            digits, space and "-" is dropped: "Aldi GmbH & Co. KG" → "Aldi GmbH und Co KG"
 //
 // A placeholder that stays empty makes the template fail; the namespace's
 // folder_default is tried next. Returns "" if no template applies: the
@@ -43,6 +47,12 @@ func (c *Config) FolderPath(login, docType string, index map[string]string, now 
 		}
 	}
 	return ""
+}
+
+// FolderSpace returns the name of the space the folder templates of the
+// user's namespace file into (NamespaceConfig.FolderSpace), "" if not set.
+func (c *Config) FolderSpace(login string) string {
+	return c.NamespaceForUser(login).FolderSpace
 }
 
 // ExpandTemplate renders a folder or name template for the user's namespace
@@ -125,6 +135,15 @@ func expandPlaceholder(placeholder string, lookup map[string]string, now time.Ti
 			value = strings.ToUpper(value)
 		case "lower":
 			value = strings.ToLower(value)
+		case "before":
+			if arg == "" {
+				return "", fmt.Errorf("before: separator missing")
+			}
+			if head, _, found := strings.Cut(value, arg); found {
+				value = strings.TrimSpace(head)
+			}
+		case "clean":
+			value = cleanFolderName(value)
 		case "left":
 			n, err := strconv.Atoi(arg)
 			if err != nil {
@@ -203,4 +222,24 @@ func parseClientOrISODate(value, clientDateLayout string) (time.Time, error) {
 		lastErr = err
 	}
 	return time.Time{}, lastErr
+}
+
+// cleanFolderName reduces a value to a name that is harmless in paths and
+// URLs: letters (umlauts included), digits, space and "-" stay, "&" and "+"
+// become "und", every other character separates words.
+func cleanFolderName(value string) string {
+	var cleaned strings.Builder
+	for _, char := range value {
+		switch {
+		case unicode.IsLetter(char), unicode.IsDigit(char), char == '-':
+			cleaned.WriteRune(char)
+		case char == '&', char == '+':
+			cleaned.WriteString(" und ")
+		case char == '.', char == '\'':
+			// "Co." → "Co", no gap inside abbreviations
+		default:
+			cleaned.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(cleaned.String()), " ")
 }

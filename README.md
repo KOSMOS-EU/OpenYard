@@ -128,6 +128,9 @@ namespaces:
       IfrAnordnung: Anordnungen/{HH_JAHR}/{KZ_DKS}/{AO_NR|block:1000}
       IfrAnordnungListe: Anordnungen/{HH_JAHR}/Listen
     folder_default: Ablage/{doc.type}/{now|date:2006}/{now|date:01}
+    # Space, in den die Pfadvorlagen ablegen (Name des Project-Space). Ohne Angabe: persoenlicher,
+    # sonst der erste sichtbare Project-Space (bei mehreren Mitgliedschaften keine feste Reihenfolge).
+    folder_space: Saskia
     # Eindeutigkeitsschluessel je Dokumenttyp: derselbe Beleg noch einmal (Nachdruck)
     # ersetzt den Inhalt des vorhandenen Dokuments im Zielordner (neue Version),
     # statt eine zweite Datei anzulegen. Gilt fuer ImportDocumentDynamic und SetDocument.
@@ -140,7 +143,10 @@ users:
 Pfadvorlagen: `{FELD}` ist ein Schluessel des gesendeten DocIndex (Gross/Klein egal),
 `{doc.type}` der Dokumenttyp, `{now}` der Importzeitpunkt. Modifikatoren nach `|`:
 `block:N` (Nummernkreis-Block, 7151 → `7001-8000`), `pad:N`, `left:N`, `right:N`, `upper`,
-`lower`, `date:LAYOUT` (Go-Layout, Eingabe im Client- oder ISO-Format), `default:X`.
+`lower`, `date:LAYOUT` (Go-Layout, Eingabe im Client- oder ISO-Format), `default:X`,
+`before:SEP` (Teil vor dem ersten SEP, `Name; Strasse; Ort` mit `before:;` → `Name`), `clean`
+(ordnertauglicher Name: `&` und `+` werden `und`, uebrig bleiben Buchstaben, Ziffern, Leerzeichen und `-`:
+`Aldi GmbH & Co. KG` → `Aldi GmbH und Co KG`).
 Bleibt ein Platzhalter leer, gilt `folder_default`; fehlt auch das, landet das Dokument in
 der Space-Wurzel. Fehlende Ordner werden beim Import angelegt. Ein `/` im Wert wird zu `∕`
 (U+2215), ein Wert erzeugt also nie zusaetzliche Ebenen.

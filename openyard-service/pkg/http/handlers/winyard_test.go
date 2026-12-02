@@ -720,3 +720,51 @@ func TestWinyardGetFolder(t *testing.T) {
 		}
 	}
 }
+
+// folder_space of the namespace fixes the space the folder templates file
+// into, whatever order the spaces are listed in; a SpaceId of the client wins.
+func TestWinyardImportFolderSpace(t *testing.T) {
+	env := newWinyardEnv(t)
+	configPath := filepath.Join(t.TempDir(), "mapping.yaml")
+	mappingYAML := strings.Replace(saskiaMappingYAML, "    prefix: ctrl\n", "    prefix: ctrl\n    folder_space: Finanzen\n", 1)
+	if mappingYAML == saskiaMappingYAML {
+		t.Fatal("test mapping: prefix line not found")
+	}
+	if err := os.WriteFile(configPath, []byte(mappingYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env.handlers.metaCfg = metadata.LoadConfig(configPath)
+
+	jsonBody := `{"FileContent":"JVBERiBuZXc=","DocIndex":{"Mand":"5530","HH_JAHR":"2026","AO_NR":"7151","KZ_DKS":"D"}}`
+	recorder := env.call("POST", "/api/basicDocuments/ImportDocumentDynamic",
+		"ConfigName=IfrAnordnung&FileName=AO7151_space.pdf", "application/json", []byte(jsonBody))
+	var newID string
+	decodeBody(t, recorder, &newID)
+	node := env.storage.nodes[newID]
+	if node == nil {
+		t.Fatalf("no node %q; body %s", newID, recorder.Body.String())
+	}
+	wantPath := "/Finanzen/Anordnungen/2026/D/7001-8000/AO7151_space.pdf"
+	if got := env.storage.nodePath(node); got != wantPath {
+		t.Errorf("imported to %q, want %q", got, wantPath)
+	}
+
+	// unknown space name: warning, import still succeeds in the default space
+	unknownYAML := strings.Replace(mappingYAML, "folder_space: Finanzen", "folder_space: Gibt es nicht", 1)
+	if err := os.WriteFile(configPath, []byte(unknownYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env.handlers.metaCfg = metadata.LoadConfig(configPath)
+	otherBody := strings.Replace(jsonBody, `"AO_NR":"7151"`, `"AO_NR":"7152"`, 1)
+	recorder = env.call("POST", "/api/basicDocuments/ImportDocumentDynamic",
+		"ConfigName=IfrAnordnung&FileName=AO7152_space.pdf", "application/json", []byte(otherBody))
+	decodeBody(t, recorder, &newID)
+	node = env.storage.nodes[newID]
+	if node == nil {
+		t.Fatalf("no node %q; body %s", newID, recorder.Body.String())
+	}
+	wantPath = "/Personal Admin/Anordnungen/2026/D/7001-8000/AO7152_space.pdf"
+	if got := env.storage.nodePath(node); got != wantPath {
+		t.Errorf("imported to %q, want %q", got, wantPath)
+	}
+}

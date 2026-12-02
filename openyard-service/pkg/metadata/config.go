@@ -73,6 +73,13 @@ type NamespaceConfig struct {
 	// such documents land in the space root.
 	FolderDefault string `yaml:"folder_default"`
 
+	// FolderSpace names the storage space the folder templates (Folders,
+	// FolderDefault) and imports without a rule go to, e.g. "Saskia". Only
+	// used when the client does not pass FolderId/SpaceId itself. Empty: the
+	// personal space, else the first project space the user sees (not a
+	// fixed order once the user is member of several spaces).
+	FolderSpace string `yaml:"folder_space"`
+
 	// UniqueKeys names, per document type, the client metadata keys that
 	// identify a document, e.g. IfrAnordnung: [Mand, HH_JAHR, AO_NR]. An import
 	// whose values match an existing document of that type in the target

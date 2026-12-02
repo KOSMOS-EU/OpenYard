@@ -133,6 +133,19 @@ func (h *Handlers) ImportDocumentDynamic(w http.ResponseWriter, r *http.Request)
 		if sess != nil {
 			login = sess.Login
 		}
+		// Target space of the namespace (metadata config "folder_space"),
+		// unless the client named a space
+		if spaceID == "" {
+			if spaceName := h.metaConfig().FolderSpace(login); spaceName != "" {
+				namedSpaceID, spaceErr := h.spaceIDByName(r.Context(), spaceName)
+				if spaceErr != nil {
+					log.Warn().Err(spaceErr).Str("space", spaceName).
+						Msg("folder rule: configured folder_space not usable, falling back to the default space")
+				} else {
+					spaceID = namedSpaceID
+				}
+			}
+		}
 		folderID = h.ruleFolderID(r.Context(), login, r.URL.Query().Get("ConfigName"), spaceID, importData.DocIndex.Entries)
 	}
 

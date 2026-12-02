@@ -116,3 +116,33 @@ func (h *Handlers) importSpaceRoot(ctx context.Context, spaceID string) (*provid
 	}
 	return selected.Root, nil
 }
+
+// spaceIDByName returns the encoded ObjectID of the root of the project space
+// with the given name (metadata config "folder_space"). Error if the user
+// does not see exactly one such space.
+func (h *Handlers) spaceIDByName(ctx context.Context, spaceName string) (string, error) {
+	if h.gw == nil || h.gw.Gateway == nil {
+		return "", fmt.Errorf("no gateway")
+	}
+	spacesRes, err := h.gw.Gateway.ListStorageSpaces(ctx, &provider.ListStorageSpacesRequest{})
+	if err != nil {
+		return "", fmt.Errorf("list spaces: %w", err)
+	}
+	if spacesRes.Status.Code != rpc.Code_CODE_OK {
+		return "", fmt.Errorf("list spaces: %s", spacesRes.Status.Message)
+	}
+	var matches []*provider.StorageSpace
+	for _, space := range spacesRes.StorageSpaces {
+		if space.Root != nil && space.Name == spaceName {
+			matches = append(matches, space)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return "", fmt.Errorf("space %q is not visible to the user", spaceName)
+	case 1:
+		return encodeObjectID(matches[0].Root), nil
+	default:
+		return "", fmt.Errorf("space name %q is not unique (%d spaces)", spaceName, len(matches))
+	}
+}

@@ -63,16 +63,23 @@ func TestFolderPathTemplates(t *testing.T) {
 
 func TestExpandPlaceholderModifiers(t *testing.T) {
 	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
-	lookup := map[string]string{"nr": "42", "name": "Müller", "leer": ""}
+	lookup := map[string]string{"nr": "42", "name": "Müller", "leer": "",
+		"debitor": "Aldi GmbH & Co. Beucha KG; Gebrüder-Helfmann-Straße 8; Beucha; 04824 Brandis; Deutschland",
+		"person":  "Dr. O'Neil-Schmidt, Anna (Erben)"}
 	cases := map[string]string{
-		"{nr|pad:5}":               "00042",
-		"{name|left:3}":            "Mül",
-		"{name|right:4|lower}":     "ller",
-		"{leer|default:ohne}":      "ohne",
-		"{now|date:2006-01}":       "2026-01",
-		"{now}":                    "2026-01-02",
-		"{nr|block:10}":            "41-50",
-		"{nr|block:100|default:x}": "1-100",
+		"{debitor|before:;}":            "Aldi GmbH & Co. Beucha KG",
+		"{debitor|before:;|clean}":      "Aldi GmbH und Co Beucha KG",
+		"{name|before:;}":               "Müller",
+		"{person|clean}":                "Dr ONeil-Schmidt Anna Erben",
+		"{nr} {debitor|before:;|clean}": "42 Aldi GmbH und Co Beucha KG",
+		"{nr|pad:5}":                    "00042",
+		"{name|left:3}":                 "Mül",
+		"{name|right:4|lower}":          "ller",
+		"{leer|default:ohne}":           "ohne",
+		"{now|date:2006-01}":            "2026-01",
+		"{now}":                         "2026-01-02",
+		"{nr|block:10}":                 "41-50",
+		"{nr|block:100|default:x}":      "1-100",
 	}
 	for template, want := range cases {
 		got, err := expandFolderTemplate(template, "", lookup, now, "")
@@ -80,7 +87,7 @@ func TestExpandPlaceholderModifiers(t *testing.T) {
 			t.Errorf("%s = %q (%v), want %q", template, got, err, want)
 		}
 	}
-	for _, template := range []string{"{leer}", "{nr|block:0}", "{nr|unknown}", "{name|block:10}", "{nr"} {
+	for _, template := range []string{"{leer}", "{nr|block:0}", "{nr|unknown}", "{name|block:10}", "{nr", "{name|before}"} {
 		if got, err := expandFolderTemplate(template, "", lookup, now, ""); err == nil {
 			t.Errorf("%s = %q, want error", template, got)
 		}
