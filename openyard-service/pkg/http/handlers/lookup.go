@@ -200,6 +200,13 @@ func (h *Handlers) lookupIndex(ctx context.Context, root *provider.ResourceId, m
 	}
 	fresh := &refIndex{loaded: time.Now(), byValue: map[string]*provider.ResourceId{}}
 	count := h.walkFolders(ctx, root, matchKey, fresh.byValue, 0, 0)
+	// The space root itself can carry a code (the space is the first level
+	// of the file plan, e.g. 11); folders win over the root on a duplicate.
+	if rootValue := h.folderValue(ctx, root, matchKey); rootValue != "" {
+		if _, dup := fresh.byValue[rootValue]; !dup {
+			fresh.byValue[rootValue] = root
+		}
+	}
 	log.Info().Str("space", encodeObjectID(root)).Str("match", matchKey).Int("folders", count).Int("withValue", len(fresh.byValue)).
 		Msg("lookup: folder index built")
 	cache.mu.Lock()
@@ -249,9 +256,13 @@ func (h *Handlers) rememberFolder(root *provider.ResourceId, matchKey, value str
 }
 
 // createLookupFolder creates the folder for a code below the nearest existing
-// ancestor by code prefix (11.16.13.01 → 11.16.13 → 11.16 → 11), else below
-// the first root, names it by the rule's create template and writes the code
-// as match metadata.
+// ancestor by code prefix (11.16.13.01 → 11.16.13 → 11.16 → 11), names it by
+// the rule's create template and writes the code as match metadata. Levels
+// missing between that ancestor and the code are created too, each named by
+// its code. The first level of the code (11) must exist in the searched
+// spaces, as a folder or as the code of a space root: a code whose first
+// level is missing belongs to a part of the file plan that is not kept there,
+// nothing is created and the caller falls back to the folder templates.
 func (h *Handlers) createLookupFolder(ctx context.Context, login string, rule *metadata.LookupConfig, docType, code, name string,
 	index map[string]string, roots []*provider.ResourceId, now time.Time) (*provider.ResourceId, *provider.ResourceId, error) {
 	matchKey := rule.MatchKey()
@@ -262,14 +273,36 @@ func (h *Handlers) createLookupFolder(ctx context.Context, login string, rule *m
 	}
 	folderName = strings.ReplaceAll(folderName, "/", "∕")
 
-	parent, root := roots[0], roots[0]
+	var parent, root *provider.ResourceId
 	parentCode := ""
+	var missingLevels []string // codes between the nearest existing ancestor and code, lowest first
 	plan := h.metaConfig().ReferencePlanFor(login)
 	for prefix := ancestorCode(plan, code); prefix != ""; prefix = ancestorCode(plan, prefix) {
 		if folder, foundRoot := h.findByValue(ctx, roots, matchKey, prefix, false); folder != nil {
 			parent, root, parentCode = folder, foundRoot, prefix
 			break
 		}
+		missingLevels = append(missingLevels, prefix)
+	}
+	if parent == nil {
+		return nil, nil, fmt.Errorf("first level %q of code %q is not kept in the searched spaces", firstLevelCode(plan, code), code)
+	}
+	// Missing levels in between are created one by one, top down. The client
+	// delivers a designation for the code only, so they are named by their code.
+	for position := len(missingLevels) - 1; position >= 0; position-- {
+		levelCode := missingLevels[position]
+		levelFolder, levelCreated, err := h.ensureChildFolder(ctx, parent, levelCode)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := h.setFolderMetadata(ctx, levelFolder, map[string]string{matchKey: levelCode}); err != nil {
+			return nil, nil, err
+		}
+		h.rememberFolder(root, matchKey, levelCode, levelFolder)
+		log.Info().Bool("created", levelCreated).Str("docType", docType).Str("name", levelCode).Str("code", levelCode).
+			Str("match", matchKey).Str("parentCode", parentCode).Str("parent", encodeObjectID(parent)).Str("folder", encodeObjectID(levelFolder)).
+			Msg("lookup: missing level for code prepared")
+		parent, parentCode = levelFolder, levelCode
 	}
 	folder, created, err := h.ensureChildFolder(ctx, parent, folderName)
 	if err != nil {
@@ -283,6 +316,16 @@ func (h *Handlers) createLookupFolder(ctx context.Context, login string, rule *m
 		Str("match", matchKey).Str("parentCode", parentCode).Str("parent", encodeObjectID(parent)).Str("folder", encodeObjectID(folder)).
 		Msg("lookup: folder for code prepared")
 	return folder, root, nil
+}
+
+// firstLevelCode returns the topmost ancestor of a code (11.16.13.01 → 11),
+// the code itself when it has no ancestor.
+func firstLevelCode(plan metadata.ReferencePlan, code string) string {
+	first := code
+	for parent := ancestorCode(plan, first); parent != ""; parent = ancestorCode(plan, first) {
+		first = parent
+	}
+	return first
 }
 
 // ancestorCode returns the code one level up by the reference plan; for a

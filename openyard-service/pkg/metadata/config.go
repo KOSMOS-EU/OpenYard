@@ -152,9 +152,12 @@ type LookupConfig struct {
 	// Create is the name template for a folder that is created when no
 	// folder carries the code; placeholders as in Folders plus {lookup.code}
 	// and {lookup.name}. The folder is created below the nearest existing
-	// ancestor by code prefix (11.16.13.01 → 11.16.13 → 11.16 → 11), else
-	// below the space root, and gets the code as Match metadata. Empty: no
-	// creation, the document falls back to Folders.
+	// ancestor by code prefix (11.16.13.01 → 11.16.13 → 11.16 → 11) and gets
+	// the code as Match metadata; missing levels in between are created too,
+	// named by their code. A code whose first level (11) is not present in the
+	// searched spaces (folder or code of a space root) is not created, the
+	// document falls back to Folders. Empty: no creation at all, the document
+	// falls back to Folders.
 	Create string `yaml:"create"`
 	// Subpath is the path template below the matched folder, e.g.
 	// {doc.type}/{HH_JAHR}. Empty: the document lands in the matched folder.

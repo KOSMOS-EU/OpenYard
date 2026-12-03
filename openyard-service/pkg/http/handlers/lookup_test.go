@@ -127,10 +127,61 @@ func TestLookupCreatesMissingProductFolder(t *testing.T) {
 		t.Errorf("Anordnungen reference = %q, want 11.16.13.01-01", anordnungen.metadata["oy.fileReference"])
 	}
 
-	// a product with no known ancestor is created below the space root
-	orphan := env.importAnordnung(t, "6377", `"PROD":"99.01","PROD_BEZ":"Unbekannt"`)
-	if got := env.storage.nodePath(orphan); !strings.HasPrefix(got, "/Aktenplan/99.01 Unbekannt/Anordnungen/2026/") {
-		t.Errorf("orphan product filed to %q", got)
+}
+
+// A product whose first level (51) is not kept in the searched spaces is not
+// created there: the folder templates apply.
+func TestLookupWithoutFirstLevelFallsBackToTemplates(t *testing.T) {
+	env, _ := newLookupEnv(t)
+	orphan := env.importAnordnung(t, "6377", `"PROD":"51.11.01.00","PROD_BEZ":"AVL Konzepte Ortsplanung"`)
+	if got := env.storage.nodePath(orphan); got != "/Personal Admin/Anordnungen/2026/K/AO6377.pdf" {
+		t.Errorf("product without first level filed to %q, want the folder template", got)
+	}
+	for _, node := range env.storage.nodes {
+		if node.isDir && strings.HasPrefix(env.storage.nodePath(node), "/Aktenplan/51") {
+			t.Errorf("folder %q created in the file plan space", env.storage.nodePath(node))
+		}
+	}
+}
+
+// The space root carries the first level itself (space "Bau" = 61): a product
+// below it is created in that space, not in the first space of the list.
+func TestLookupFirstLevelAtSpaceRoot(t *testing.T) {
+	env, _ := newLookupEnv(t)
+	bau := env.storage.addSpace("Bau")
+	bau.metadata["oy.fileReference"] = "61"
+	cfg := env.handlers.metaCfg
+	ns := cfg.Namespaces["saskia"]
+	rule := ns.Lookups["IfrAnordnung"]
+	rule.Spaces = []string{"Aktenplan", "Bau"}
+	ns.Lookups["IfrAnordnung"] = rule
+	cfg.Namespaces["saskia"] = ns
+
+	node := env.importAnordnung(t, "6378", `"PROD":"61.20.01.01","PROD_BEZ":"Finanzwirtschaft"`)
+	if got := env.storage.nodePath(node); got != "/Bau/61.20/61.20.01/61.20.01.01 Finanzwirtschaft/Anordnungen/2026/AO6378.pdf" {
+		t.Errorf("filed to %q, want below the space root carrying 61", got)
+	}
+}
+
+// Only the first level exists (12): the missing levels are created one by
+// one, each with its code, the product below them.
+func TestLookupCreatesMissingLevels(t *testing.T) {
+	env, _ := newLookupEnv(t)
+	node := env.importAnordnung(t, "6379", `"PROD":"12.60.01.00","PROD_BEZ":"AVL Brandschutz"`)
+	wantPath := "/Aktenplan/12 Ordnung/12.60/12.60.01/12.60.01.00 AVL Brandschutz/Anordnungen/2026/AO6379.pdf"
+	if got := env.storage.nodePath(node); got != wantPath {
+		t.Fatalf("filed to %q, want %q", got, wantPath)
+	}
+	product := env.storage.nodes[env.storage.nodes[env.storage.nodes[node.parentID].parentID].parentID]
+	group := env.storage.nodes[product.parentID]
+	if group.metadata["oy.fileReference"] != "12.60.01" || env.storage.nodes[group.parentID].metadata["oy.fileReference"] != "12.60" {
+		t.Errorf("level references = %q / %q, want 12.60.01 / 12.60",
+			group.metadata["oy.fileReference"], env.storage.nodes[group.parentID].metadata["oy.fileReference"])
+	}
+	// a second product of the same group reuses the created levels
+	second := env.importAnordnung(t, "6380", `"PROD":"12.60.01.01","PROD_BEZ":"Feuerwehr"`)
+	if got := env.storage.nodePath(second); got != "/Aktenplan/12 Ordnung/12.60/12.60.01/12.60.01.01 Feuerwehr/Anordnungen/2026/AO6380.pdf" {
+		t.Errorf("second product filed to %q", got)
 	}
 }
 

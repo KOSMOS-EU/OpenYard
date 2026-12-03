@@ -185,7 +185,12 @@ Ablauf: Die Ordner der genannten Spaces werden einmal durchlaufen und nach `matc
 (Cache 10 Minuten; ein Fehltreffer loest einen erneuten Durchlauf aus, fruehestens alle 20 Sekunden,
 damit auch von Hand angelegte Ordner gefunden werden). Fehlt der Ordner zum Code und ist `create`
 gesetzt, entsteht er unter dem naechsten vorhandenen Vorfahren nach Kennung (`11.16.13.01` →
-`11.16.13` → `11.16` → `11`, sonst Space-Wurzel) und erhaelt den Code als `match`-Metadatum.
+`11.16.13` → `11.16` → `11`) und erhaelt den Code als `match`-Metadatum. Fehlen Ebenen zwischen
+diesem Vorfahren und dem Code, werden sie einzeln angelegt, benannt nach ihrer Kennung (`12.60`,
+`12.60.01`; der Client liefert nur die Bezeichnung des Codes selbst). Die erste Ebene des Codes (`11`)
+muss in den durchsuchten Spaces vorhanden sein, als Ordner oder als Kennung der Space-Wurzel. Fehlt
+sie (Kennung aus einem Teil des Aktenplans, der dort nicht gefuehrt wird, z. B. `51.11.01.00` neben
+den Spaces 11 und 12), wird nichts angelegt und die Pfadregel (`folders`) greift.
 Darunter werden die `subpath`-Ebenen angelegt; die ersten `numbered_levels` neuen Ebenen setzen die
 Nummerierung nach `reference_plan` fort: unter dem Aktenschrank `11.16.13.01` wird die Typ-Ebene zur
 Akte `11.16.13.01-01`, darunter das Jahr zum Vorgang `11.16.13.01-01/1`, jeweils mit der niedrigsten
